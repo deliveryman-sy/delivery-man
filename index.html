@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Delivery Man</title>
+<meta name="claude:search" content="نموذج أولي لتطبيق طلب أكل من المطاعم. الزبون يختار مطعماً وأصنافاً وشركة توصيل ويرى المجموع، والأدمن يرى نسبته من كل طلب.">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f7f5;--card:#fff;--ink:#14231d;--mute:#5c6f66;--line:#d5e0da;--main:#0f6b4f;--hot:#ffc43d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1a16;--card:#182721;--ink:#e8f1ed;--mute:#9db1a8;--line:#2c4037;--main:#3fbf93;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1a16;--card:#182721;--ink:#e8f1ed;--mute:#9db1a8;--line:#2c4037;--main:#3fbf93;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,sans-serif}
+main{max-width:520px;margin:auto;padding:12px}
+nav{display:flex;gap:6px}nav button{flex:1}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+input,select{width:100%;margin:4px 0}
+button{cursor:pointer}button.on,.go{background:var(--main);border-color:var(--main);color:var(--bg);font-weight:700}
+.go{width:100%;margin-top:8px}
+h2{margin:18px 0 6px;font-weight:800}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pic{font-size:34px}.grow{flex:1}small{color:var(--mute);display:block}
+.total{border-top:4px solid var(--hot);background:var(--card);padding:12px;margin-top:14px;border-radius:8px}
+a{color:var(--main)}
+</style></head><body><main><h1 dir="ltr" style="text-align:center;margin:4px 0 12px;color:var(--main)">Delivery Man</h1>
+<nav><button data-v="shop">الزبون</button><button data-v="staff">دخول الموظفين</button></nav>
+<div id="app"></div></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({apiKey:"AIzaSyAwvN2ze0-OdLTu6T1YQYnNC0hapnfjrK0",authDomain:"dielvery-man.firebaseapp.com",projectId:"dielvery-man",storageBucket:"dielvery-man.firebasestorage.app",messagingSenderId:"22910504853",appId:"1:22910504853:web:2e1d2f876a17334dceb09c"});
+const db=firebase.firestore(),auth=firebase.auth();
+const R=[{n:"مطعم الشام",p:"السيدة زينب، الشارع العام",g:[33.444,36.340],m:[["🌯","شاورما دجاج",150],["🍗","فروج مشوي",600],["🥙","بطاطا سندويش",80]]},
+{n:"فطائر البركة",p:"قرب الدوار",g:[33.452,36.330],m:[["🫓","منقوشة زعتر",40],["🧀","فطيرة جبنة",70],["🍕","بيتزا وسط",350]]}];
+const names=["توصيل السريع","شركة البرق"];
+const def={tel:"",rates:[10,8],locs:{}};
+let C=def,F=[{b:30,k:10},{b:20,k:15}],O=[],role=null,v="shop",cur=null,cart={},f={name:"",tel:"",addr:""},s=0,z=0,pos=null,loc="",msg="",wa="",stop=null;
+const $=id=>document.getElementById(id),L=n=>n+" ل.س";
+const esc=x=>String(x??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dm=n=>n<1?Math.round(n*1000)+" متر":n+" كم";
+const num=()=>String(C.tel||"").replace(/\D/g,"");
+const intl=()=>num().replace(/^0/,"963");
+const km=()=>{if(!pos)return z;const g=C.locs[cur]||R[cur].g,q=Math.PI/180,a=Math.sin((pos[0]-g[0])*q/2)**2+Math.cos(g[0]*q)*Math.cos(pos[0]*q)*Math.sin((pos[1]-g[1])*q/2)**2;return Math.max(.1,Math.round(12742*Math.asin(Math.sqrt(a))*13)/10)};
+const fee=i=>Math.round((F[i].b+F[i].k*km())/5)*5;
+const food=()=>R[cur].m.reduce((t,x,i)=>t+x[2]*(cart[i]||0),0);
+const fail=e=>alert("ما مشي الحال: "+(e.code||e.message));
+function shop(){
+ if(cur===null)return (msg?`<div class="total">${esc(msg)}${wa?`<br><a target="_blank" rel="noopener" href="${esc(wa)}">ابعت الطلب للإدارة عالواتساب</a>`:""}</div>`:"")+"<h2>من وين بدك تطلب؟</h2>"+R.map((r,i)=>`<div class="row"><span class="pic">${r.m[0][0]}</span><span class="grow"><b>${r.n}</b><small>${r.p}</small></span><button data-r="${i}">المنيو</button></div>`).join("")+(num()?`<div class="total">للشكاوى: <a href="tel:${num()}">${num()}</a>، أو <a target="_blank" rel="noopener" href="https://wa.me/${intl()}">واتساب</a></div>`:"");
+ const r=R[cur],t=food(),k=km();
+ return `<p><button data-back>رجوع للمطاعم</button></p><h2>${r.n}</h2>`+r.m.map((x,i)=>`<div class="row"><span class="pic">${x[0]}</span><span class="grow">${x[1]}<small>${L(x[2])}</small></span><button data-a="${i}" data-d="-1" aria-label="أنقص">−</button><b>${cart[i]||0}</b><button data-a="${i}" data-d="1" aria-label="زيد">+</button></div>`).join("")+
+ `<h2>التوصيل</h2><select id="s">${names.map((n,i)=>`<option value="${i}" ${i==s?"selected":""}>${n}${k?": "+L(fee(i)):""}</option>`).join("")}</select>
+ <input id="name" placeholder="اسمك" value="${esc(f.name)}"><input id="tel" type="tel" placeholder="رقم الموبايل" value="${esc(f.tel)}"><input id="addr" placeholder="العنوان بالتفصيل" value="${esc(f.addr)}">
+ <button id="gps">${loc?"تم تحديد الموقع ✓":"حدّد موقعي"}</button><small id="note"></small>
+ <select id="z"><option value="0">قديش بعدك عن المطعم؟</option>${Array.from({length:100},(_,i)=>(i+1)/10).map(n=>`<option value="${n}" ${z==n?"selected":""}>${dm(n)}</option>`).join("")}</select>
+ ${pos&&z&&k>z?`<div class="total" role="alert"><b>تنبيه: سعر التوصيل زاد</b><br>المسافة الفعلية ${dm(k)}، والسعر محسوب عليها.</div>`:""}
+ ${!pos&&z?"<small>إذا طلعت المسافة الفعلية أبعد، بيزيد سعر التوصيل.</small>":""}
+ <div class="total">الأكل ${L(t)}<br>التوصيل ${k?L(fee(s))+" ("+dm(k)+")":"حدّد موقعك أو المسافة"}<br><b>المجموع ${t&&k?L(t+fee(s)):"لسا"}</b><button class="go" id="send">أكّد الطلب</button><small id="err"></small></div>`}
+function staff(){
+ if(!role)return `<h2>دخول الموظفين</h2><input id="em" type="email" dir="ltr" placeholder="الإيميل"><input id="pw" type="password" dir="ltr" placeholder="كلمة السر"><button class="go" id="in">دخول</button>`;
+ const adm=role==="admin",done=O.filter(o=>o.done);
+ let h=`<p><button id="out">خروج</button></p>`;
+ if(adm)h+=`<div class="total">أرباحك من ${done.length} طلب مسلَّم<h2>${L(done.reduce((t,o)=>t+o.food*o.rate/100,0))}</h2></div><label>رقم الشكاوى<input id="ctel" type="tel" value="${num()}"></label>`+R.map((r,i)=>`<label>نسبة ${r.n} (%)<input type="number" data-rate="${i}" value="${C.rates[i]}"></label><label>موقع ${r.n}<input dir="ltr" data-loc="${i}" value="${(C.locs[i]||r.g).join(", ")}"></label>`).join("");
+ h+=(adm?[0,1]:[role]).map(i=>`<h2>أسعار ${names[i]}</h2><label>أجرة الفتح<input type="number" data-fee="${i}" data-key="b" value="${F[i].b}"></label><label>سعر الكيلومتر<input type="number" data-fee="${i}" data-key="k" value="${F[i].k}"></label>`).join("");
+ return h+"<h2>الطلبات</h2>"+(O.map(o=>`<div class="row"><span class="grow"><b>${esc(R[o.r]?.n)}</b><small>${esc(o.items)}</small><small>${esc(o.name)}، <a href="tel:${esc(o.tel)}">${esc(o.tel)}</a></small><small>${esc(o.addr)} ${String(o.loc).startsWith("https://maps.google.com/")?`<a target="_blank" rel="noopener" href="${esc(o.loc)}">الموقع</a>`:""}</small><small>${esc(names[o.co])}، ${dm(Number(o.km))}${o.gps?"":" (حسب الزبون)"}، التحصيل ${L(Number(o.food)+Number(o.fee))}</small>${o.done?"<b>تم التسليم ✓</b>":`<button data-done="${o.id}">تم تسليم الطلب</button>`}</span></div>`).join("")||"<p>لسا ما في طلبات.</p>")}
+function draw(){document.querySelectorAll("nav button").forEach(b=>b.className=b.dataset.v===v?"on":"");$("app").innerHTML=v==="shop"?shop():staff()}
+db.doc("cfg/main").onSnapshot(d=>{if(d.exists)C={...def,...d.data()};draw()},fail);
+[0,1].forEach(i=>db.doc("fees/ship"+i).onSnapshot(d=>{if(d.exists)F[i]=d.data();draw()},fail));
+auth.onAuthStateChanged(async u=>{if(stop)stop();stop=null;O=[];
+ role=u?({"admin@talabat.app":"admin","ship0@talabat.app":0,"ship1@talabat.app":1})[u.email]??null:null;
+ if(role!==null){let q=db.collection("orders");if(role!=="admin")q=q.where("co","==",role);
+  else{const d=await db.doc("cfg/main").get();if(!d.exists)await db.doc("cfg/main").set(def).catch(fail)}
+  stop=q.onSnapshot(n=>{O=n.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at-a.at);draw()},fail)}
+ draw()});
+document.addEventListener("input",e=>{if(e.target.id in f)f[e.target.id]=e.target.value});
+document.addEventListener("change",e=>{const t=e.target,d=t.dataset,n=Math.max(0,+t.value||0);
+ if(t.id==="s"){s=+t.value;draw()}
+ if(t.id==="z"){z=+t.value;draw()}
+ if(t.id==="ctel")db.doc("cfg/main").update({tel:t.value}).catch(fail);
+ if(d.rate){const a=[...C.rates];a[d.rate]=Math.min(100,n);db.doc("cfg/main").update({rates:a}).catch(fail)}
+ if(d.loc){const p=t.value.split(",").map(Number);if(p.length===2&&p.every(x=>x))db.doc("cfg/main").update({["locs."+d.loc]:p}).catch(fail)}
+ if(d.fee)db.doc("fees/ship"+d.fee).set({...F[d.fee],[d.key]:n}).catch(fail)});
+document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(d.v){v=d.v;draw()}
+ else if(d.r){cur=+d.r;cart={};msg=wa="";draw()}
+ else if("back" in d){cur=null;draw()}
+ else if(d.a){cart[d.a]=Math.max(0,(cart[d.a]||0)+ +d.d);draw()}
+ else if(d.done)db.doc("orders/"+d.done).update({done:true}).catch(fail);
+ else if(b.id==="in")auth.signInWithEmailAndPassword($("em").value.trim(),$("pw").value).catch(fail);
+ else if(b.id==="out")auth.signOut();
+ else if(b.id==="gps")navigator.geolocation.getCurrentPosition(p=>{pos=[p.coords.latitude,p.coords.longitude];loc=`https://maps.google.com/?q=${pos[0]},${pos[1]}`;draw()},()=>{$("note").textContent="ما قدرنا نحدد الموقع. اختار المسافة واكتب العنوان."},{timeout:10000});
+ else if(b.id==="send"){const t=food(),k=km();
+  if(!t||!k||!f.name.trim()||!f.tel.trim()||(!loc&&!f.addr.trim())){$("err").textContent="اختار صنف واكتب اسمك ورقمك، وحدّد موقعك أو عنوانك.";return}
+  const o={r:cur,co:s,items:R[cur].m.map((x,i)=>cart[i]?cart[i]+"× "+x[1]:"").filter(Boolean).join("، "),food:t,fee:fee(s),km:k,gps:!!pos,rate:C.rates[cur],name:f.name,tel:f.tel,addr:f.addr,loc,done:false,at:Date.now()};
+  b.disabled=true;
+  try{await db.collection("orders").add(o)}catch(x){b.disabled=false;return fail(x)}
+  msg="انبعت طلبك. المجموع "+L(t+o.fee);
+  wa=num()?`https://wa.me/${intl()}?text=${encodeURIComponent(["طلب جديد",R[cur].n,o.items,o.name,o.tel,o.addr,loc,names[s],"المجموع: "+L(t+o.fee)].filter(Boolean).join("\n"))}`:"";
+  cur=null;cart={};pos=null;loc="";z=0;draw()}});
+draw();
+</script></body></html>
