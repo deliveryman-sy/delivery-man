@@ -55,7 +55,7 @@ function shop(){
  ${!pos&&z?"<small>إذا طلعت المسافة الفعلية أبعد، بيزيد سعر التوصيل.</small>":""}
  <div class="total">الأكل ${L(t)}<br>التوصيل ${k?L(fee(s))+" ("+dm(k)+")":"حدّد موقعك أو المسافة"}<br><b>المجموع ${t&&k?L(t+fee(s)):"لسا"}</b><button class="go" id="send">أكّد الطلب</button><small id="err"></small></div>`}
 function staff(){
- if(!role)return `<h2>دخول الموظفين</h2><input id="em" type="email" dir="ltr" placeholder="الإيميل"><input id="pw" type="password" dir="ltr" placeholder="كلمة السر"><button class="go" id="in">دخول</button>`;
+ if(role===null)return `<h2>دخول الموظفين</h2><input id="em" type="email" dir="ltr" placeholder="الإيميل"><input id="pw" type="password" dir="ltr" placeholder="كلمة السر"><button class="go" id="in">دخول</button>`;
  const adm=role==="admin",done=O.filter(o=>o.done);
  let h=`<p><button id="out">خروج</button></p>`;
  if(adm)h+=`<div class="total">أرباحك من ${done.length} طلب مسلَّم<h2>${L(done.reduce((t,o)=>t+o.food*o.rate/100,0))}</h2></div><label>رقم الشكاوى<input id="ctel" type="tel" value="${num()}"></label>`+R.map((r,i)=>`<label>نسبة ${r.n} (%)<input type="number" data-rate="${i}" value="${C.rates[i]}"></label><label>موقع ${r.n}<input dir="ltr" data-loc="${i}" value="${(C.locs[i]||r.g).join(", ")}"></label>`).join("");
